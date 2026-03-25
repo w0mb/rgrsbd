@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Публикация</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<header>
+    <div class="container">
+        <h1>Редакция</h1>
+        <nav>
+            <ul>
+                <li><a href="/">Главная</a></li>
+                <li><a href="/search">Поиск</a></li>
+                <li><a href="/popular">Популярные</a></li>
+                <li><a href="/publications/new">Добавить публикацию</a></li>
+                <li><a href="/login">Войти</a></li>
+                <li><a href="/profile">Личный кабинет</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <div class="container car-detail-container">
+        <div class="car-detail-header">
+            <div>
+                <h2 id="title"></h2>
+                <div id="brand" class="muted"></div>
+            </div>
+            <div class="actions-inline">
+                <button id="edit-publication-btn" class="btn btn-secondary" style="display:none;">Редактировать</button>
+                <button id="delete-publication-btn" class="btn btn-secondary" style="display:none;">Удалить</button>
+                <a id="back-link" class="btn btn-secondary" href="/">Назад</a>
+            </div>
+        </div>
+
+        <div class="car-detail-card">
+            <div class="car-detail-info">
+                <p id="kind"></p>
+                <p id="category"></p>
+                <p id="editor"></p>
+                <p id="published_date"></p>
+                <p id="created_at" class="muted"></p>
+                <p id="updated_at" class="muted"></p>
+                <p id="views" class="stock"></p>
+            </div>
+
+            <div class="publication-content">
+                <div id="content"></div>
+                <div id="photos" class="publication-photos"></div>
+            </div>
+        </div>
+
+        <section class="reviews-section issues-block">
+            <h3>Выпуски и номера</h3>
+            <p id="issues-unavailable" class="muted" style="display:none;">Список выпусков недоступен</p>
+            <div id="issues-list" class="reviews-list"></div>
+            <div id="add-issue-panel" class="panel" style="display:none;">
+                <h4 class="section-title">Добавить выпуск</h4>
+                <form id="issue-form" class="simple-form">
+                    <div class="form-group">
+                        <label for="issue-title">Название выпуска</label>
+                        <input id="issue-title" type="text" required placeholder="Например, №12 / Март 2026" />
+                    </div>
+                    <div class="form-group">
+                        <label for="issue-date">Дата выпуска</label>
+                        <input id="issue-date" type="datetime-local" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="issue-volume">Том или номер (необязательно)</label>
+                        <input id="issue-volume" type="text" placeholder="том 12, №3" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">Добавить выпуск</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="reviews-section">
+            <h3>Отзывы</h3>
+            <div id="comments" class="reviews-list"></div>
+            <div id="review-edit-panel" class="panel review-edit-panel" style="display:none;">
+                <h4>Редактирование отзыва</h4>
+                <form id="review-edit-form" class="simple-form">
+                    <input type="hidden" id="edit-review-id" />
+                    <div class="form-group">
+                        <label for="edit-text">Текст</label>
+                        <textarea id="edit-text" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-rating">Оценка</label>
+                        <select id="edit-rating">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+                    <div class="card-actions">
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                        <button type="button" id="cancel-edit-review-btn" class="btn btn-secondary">Отмена</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="add-review-form">
+                <h4>Добавить отзыв</h4>
+                <form id="comment-form" class="simple-form">
+                    <div class="form-group">
+                        <label for="text">Текст</label>
+                        <textarea id="text" placeholder="Текст отзыва" required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rating">Оценка</label>
+                        <select id="rating">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                        </select>
+                    </div>
+
+                    <button class="btn btn-primary" type="submit">Отправить</button>
+                </form>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script src="/js/auth.js"></script>
+<script>
+const pathParts = window.location.pathname.split("/");
+const publicationId = pathParts[pathParts.length - 1];
+const page = new URLSearchParams(window.location.search).get("page");
+const backLink = document.getElementById("back-link");
+backLink.href = page ? `/?page=${encodeURIComponent(page)}` : "/";
+let currentUser = null;
+let currentPublication = null;
+let reviewMap = new Map();
+
+function kindLabel(kind) {
+    if (kind === "newspaper") return "Газета";
+    if (kind === "magazine") return "Журнал";
+    return kind;
+}
+
+function fmtDt(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("ru-RU");
+}
+
+async function loadPublication() {
+    const res = await fetch(`${API_URL}/publications/${publicationId}`, { credentials: "include" });
+    const pub = await res.json();
+    currentPublication = pub;
+
+    document.getElementById("title").textContent = pub.title;
+    document.getElementById("brand").textContent = kindLabel(pub.kind);
+    document.getElementById("kind").textContent = `Тип: ${kindLabel(pub.kind)}`;
+    document.getElementById("category").textContent = `Рубрика: ${pub.category_name}`;
+    document.getElementById("editor").textContent = `Редактор: ${pub.editor_full_name}`;
+    document.getElementById("published_date").textContent = `Дата выхода: ${pub.published_date}`;
+    document.getElementById("created_at").textContent = `Запись создана: ${fmtDt(pub.created_at)}`;
+    const updatedEl = document.getElementById("updated_at");
+    if (pub.updated_at) {
+        updatedEl.textContent = `Запись обновлена: ${fmtDt(pub.updated_at)}`;
+        updatedEl.style.display = "";
+    } else {
+        updatedEl.style.display = "none";
+    }
+    document.getElementById("views").textContent = `Просмотры: ${pub.views ?? 0}`;
+
+    if (pub.description) {
+        document.getElementById("content").innerHTML = pub.description;
+    } else {
+        document.getElementById("content").innerHTML = "";
+    }
+
+    const photos = Array.isArray(pub.photos) ? pub.photos : [];
+    const photosEl = document.getElementById("photos");
+    photosEl.innerHTML = "";
+    photos.forEach(url => {
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = "Фото публикации";
+        img.className = "publication-photo";
+        photosEl.appendChild(img);
+    });
+
+    renderPublicationActions(pub);
+    renderIssues(pub.issues || [], pub.issues_available !== false);
+    renderReviews(pub.reviews || [], pub.reviews_available !== false);
+    toggleReviewForm();
+}
+
+function renderIssues(issues, issuesAvailable = true) {
+    const wrap = document.getElementById("issues-list");
+    const unavail = document.getElementById("issues-unavailable");
+    const panel = document.getElementById("add-issue-panel");
+    if (!wrap) return;
+    unavail.style.display = issuesAvailable === false ? "block" : "none";
+    wrap.innerHTML = "";
+    const canManage =
+        !!currentUser &&
+        currentUser.role === "admin" &&
+        Number(currentUser.id) === Number(currentPublication?.author_id);
+    if (panel) {
+        panel.style.display = canManage ? "block" : "none";
+    }
+    if (!issuesAvailable) {
+        return;
+    }
+    if (!issues.length) {
+        const p = document.createElement("p");
+        p.textContent = "Пока нет зарегистрированных выпусков.";
+        wrap.appendChild(p);
+        return;
+    }
+    issues.forEach((issue) => {
+        const div = document.createElement("div");
+        div.className = "review-card";
+        const header = document.createElement("div");
+        header.className = "review-header";
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "review-author";
+        titleSpan.textContent = issue.issue_title || "";
+        const dateSpan = document.createElement("span");
+        dateSpan.className = "review-date";
+        dateSpan.textContent = fmtDt(issue.issue_date);
+        header.appendChild(titleSpan);
+        header.appendChild(dateSpan);
+        div.appendChild(header);
+        if (issue.volume) {
+            const volP = document.createElement("p");
+            volP.className = "muted";
+            volP.textContent = `Том/№: ${issue.volume}`;
+            div.appendChild(volP);
+        }
+        if (canManage) {
+            const actions = document.createElement("div");
+            actions.className = "card-actions";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn btn-secondary btn-small";
+            delBtn.textContent = "Удалить";
+            delBtn.addEventListener("click", () => deletePublicationIssue(issue.id));
+            actions.appendChild(delBtn);
+            div.appendChild(actions);
+        }
+        wrap.appendChild(div);
+    });
+}
+
+function renderPublicationActions(pub) {
+    const editBtn = document.getElementById("edit-publication-btn");
+    const deleteBtn = document.getElementById("delete-publication-btn");
+    const canManage = !!currentUser && currentUser.role === "admin" && Number(currentUser.id) === Number(pub.author_id);
+    editBtn.style.display = canManage ? "inline-block" : "none";
+    deleteBtn.style.display = canManage ? "inline-block" : "none";
+}
+
+function renderReviews(reviews, reviewsAvailable = true) {
+    const container = document.getElementById("comments");
+    container.innerHTML = "";
+    reviewMap = new Map();
+
+    if (!reviewsAvailable) {
+        container.innerHTML = "<p>Отзывы недоступны</p>";
+        return;
+    }
+    if (!reviews.length) {
+        container.innerHTML = "<p>Пока нет отзывов</p>";
+        return;
+    }
+
+    reviews.forEach(c => {
+        reviewMap.set(c.id, c);
+        const canManage = !!currentUser && Number(currentUser.id) === Number(c.author_id) && hasAccessToken();
+        const actions = canManage
+            ? `<div class="card-actions"><button class="btn btn-secondary btn-small" onclick="editReview('${c.id}')">Редактировать</button> <button class="btn btn-secondary btn-small" onclick="deleteReview('${c.id}')">Удалить</button></div>`
+            : "";
+        const div = document.createElement("div");
+        div.className = "review-card";
+        div.innerHTML = `
+            <div class="review-header">
+                <span class="review-author">${c.author_full_name || `Пользователь #${c.author_id}`}</span>
+                <span class="review-rating">★ ${c.rating}/5</span>
+            </div>
+            <div class="review-date">Создан: ${fmtDt(c.created_at)} · Обновлён: ${fmtDt(c.updated_at)}</div>
+            <div class="review-text">${c.text}</div>
+            ${actions}
+        `;
+        container.appendChild(div);
+    });
+}
+
+function toggleReviewForm() {
+    const wrapper = document.querySelector(".add-review-form");
+    if (!wrapper) return;
+    wrapper.style.display = hasAccessToken() ? "block" : "none";
+}
+
+document.getElementById("issue-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const raw = document.getElementById("issue-date").value;
+    if (!raw) return;
+    const issueDate = new Date(raw).toISOString();
+    const vol = document.getElementById("issue-volume").value.trim();
+    const res = await fetch(`${API_URL}/issues`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            publication_id: Number(publicationId),
+            issue_title: document.getElementById("issue-title").value.trim(),
+            issue_date: issueDate,
+            volume: vol || null,
+        }),
+    });
+    if (!res.ok) {
+        alert("Не удалось добавить выпуск");
+        return;
+    }
+    location.reload();
+});
+
+async function deletePublicationIssue(issueId) {
+    if (!confirm("Удалить этот выпуск?")) return;
+    const res = await fetch(`${API_URL}/issues/${issueId}`, {
+        method: "DELETE",
+        credentials: "include",
+    });
+    if (!res.ok) {
+        alert("Не удалось удалить выпуск");
+        return;
+    }
+    location.reload();
+}
+
+document.getElementById("comment-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+await fetch(`${API_URL}/reviews`, {
+    method: "POST",
+    credentials: "include",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+        author_id: currentUser.id,
+        publication_id: Number(publicationId),
+        text: document.getElementById("text").value,
+        rating: Number(document.getElementById("rating").value)
+    })
+});
+
+    location.reload();
+});
+
+document.getElementById("delete-publication-btn").addEventListener("click", async () => {
+    if (!confirm("Удалить публикацию?")) return;
+    const res = await fetch(`${API_URL}/publications/${publicationId}`, {
+        method: "DELETE",
+        credentials: "include",
+    });
+    if (!res.ok) {
+        alert("Нет прав на удаление публикации");
+        return;
+    }
+    window.location.href = "/";
+});
+
+document.getElementById("edit-publication-btn").addEventListener("click", async () => {
+    window.location.href = `/publications/new?edit_id=${encodeURIComponent(publicationId)}`;
+});
+
+async function editReview(reviewId) {
+    const review = reviewMap.get(reviewId);
+    if (!review) return;
+    document.getElementById("edit-review-id").value = reviewId;
+    document.getElementById("edit-text").value = review.text || "";
+    document.getElementById("edit-rating").value = String(review.rating || 5);
+    document.getElementById("review-edit-panel").style.display = "block";
+    document.getElementById("review-edit-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+document.getElementById("cancel-edit-review-btn").addEventListener("click", () => {
+    document.getElementById("review-edit-panel").style.display = "none";
+});
+
+document.getElementById("review-edit-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const reviewId = document.getElementById("edit-review-id").value;
+    const text = document.getElementById("edit-text").value.trim();
+    const rating = Number(document.getElementById("edit-rating").value);
+    const res = await fetch(`${API_URL}/reviews/${reviewId}`, {
+        method: "PUT",
+        credentials: "include",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ text, rating }),
+    });
+    if (!res.ok) {
+        alert("Не удалось изменить отзыв");
+        return;
+    }
+    location.reload();
+});
+
+async function deleteReview(reviewId) {
+    if (!confirm("Удалить отзыв?")) return;
+    const res = await fetch(`${API_URL}/reviews/${reviewId}`, {
+        method: "DELETE",
+        credentials: "include",
+    });
+    if (!res.ok) {
+        alert("Не удалось удалить отзыв");
+        return;
+    }
+    location.reload();
+}
+
+async function initPage() {
+    currentUser = await fetchMe();
+    await loadPublication();
+}
+
+initPage();
+</script>
+
+</body>
+</html>

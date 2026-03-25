@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавить публикацию</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<header>
+    <div class="container">
+        <h1>Редакция</h1>
+        <nav>
+            <ul>
+                <li><a href="/">Главная</a></li>
+                <li><a href="/search">Поиск</a></li>
+                <li><a href="/popular">Популярные</a></li>
+                <li><a class="active" href="/publications/new">Добавить публикацию</a></li>
+                <li><a href="/login">Войти</a></li>
+                <li><a href="/profile">Личный кабинет</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+        <div class="page-header">
+            <h2 id="page-title">Добавить газетy/журнал</h2>
+            <a class="btn btn-secondary" href="/">Назад</a>
+        </div>
+
+        <div class="panel">
+            <form id="publication-form" class="simple-form form-stacked">
+                <div class="form-group">
+                    <label for="title">Название</label>
+                    <input type="text" id="title" placeholder="Например, 'Вечерний город'" required />
+                </div>
+
+                <div class="form-group">
+                    <label for="kind">Тип</label>
+                    <select id="kind" required>
+                        <option value="newspaper">Газета</option>
+                        <option value="magazine">Журнал</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="category_name">Рубрика (категория)</label>
+                        <input type="text" id="category_name" placeholder="Например, Политика" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label for="published_date">Дата</label>
+                        <input type="date" id="published_date" required />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="editor_full_name">Редактор (ФИО)</label>
+                    <input type="text" id="editor_full_name" placeholder="Например, Иван Петров" required />
+                </div>
+
+                <div class="form-group">
+                    <label for="editor_email">Email редактора</label>
+                    <input type="email" id="editor_email" placeholder="name@example.com" required />
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Содержимое (HTML)</label>
+                    <textarea id="description" placeholder="Например: <p>Текст газеты...</p>" required style="min-height: 140px;"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="photos">Фото (URL через запятую)</label>
+                    <input type="text" id="photos" placeholder="Например: /img/1.jpg, /img/2.jpg" />
+                </div>
+
+                <button id="submit-btn" class="btn btn-primary" type="submit">Создать</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<script src="/js/auth.js"></script>
+<script>
+const API_URL = window.API_URL;
+const editId = new URLSearchParams(window.location.search).get("edit_id");
+
+async function prefillForEdit() {
+    if (!editId) return;
+    const res = await fetch(`${API_URL}/publications/${editId}`, { credentials: "include" });
+    if (!res.ok) return;
+    const pub = await res.json();
+    document.getElementById("page-title").textContent = "Редактировать публикацию";
+    document.getElementById("submit-btn").textContent = "Сохранить";
+    document.getElementById("title").value = pub.title || "";
+    document.getElementById("kind").value = pub.kind || "newspaper";
+    document.getElementById("category_name").value = pub.category_name || "";
+    document.getElementById("published_date").value = pub.published_date || "";
+    document.getElementById("editor_full_name").value = pub.editor_full_name || "";
+    document.getElementById("editor_email").value = pub.editor_email || "";
+    document.getElementById("description").value = pub.description || "";
+    document.getElementById("photos").value = (pub.photos || []).join(", ");
+}
+
+document.getElementById("publication-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const data = {
+        title: document.getElementById("title").value,
+        kind: document.getElementById("kind").value,
+        category_name: document.getElementById("category_name").value,
+        published_date: document.getElementById("published_date").value,
+        editor_full_name: document.getElementById("editor_full_name").value,
+        editor_email: document.getElementById("editor_email").value,
+        description: document.getElementById("description").value,
+        photos: document.getElementById("photos").value
+            .split(",")
+            .map(s => s.trim())
+            .filter(Boolean),
+    };
+
+    const url = editId ? `${API_URL}/publications/${editId}` : `${API_URL}/publications`;
+    const method = editId ? "PUT" : "POST";
+    await fetch(url, {
+        method,
+        credentials: "include",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(data)
+    });
+
+    window.location.href = "/";
+});
+
+prefillForEdit();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Поиск</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+
+<header>
+    <div class="container">
+        <h1>Редакция</h1>
+        <nav>
+            <ul>
+                <li><a href="/">Главная</a></li>
+                <li><a class="active" href="/search">Поиск</a></li>
+                <li><a href="/popular">Популярные</a></li>
+                <li><a href="/publications/new">Добавить публикацию</a></li>
+                <li><a href="/login">Войти</a></li>
+                <li><a href="/profile">Личный кабинет</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+        <div class="page-header">
+            <h2>Поиск газет и журналов</h2>
+            <a class="btn btn-secondary" href="/">Назад</a>
+        </div>
+
+        <div class="panel">
+            <form id="search-form" class="simple-form">
+                <div class="form-row">
+                    <input type="text" id="title" placeholder="Название" />
+                    <input type="number" id="rating" min="1" max="5" placeholder="Мин. рейтинг" />
+                    <button class="btn btn-primary" type="submit">Искать</button>
+                </div>
+            </form>
+        </div>
+
+        <h3 class="section-title">Результаты</h3>
+        <div id="results" class="results"></div>
+    </div>
+</main>
+
+<script src="/js/auth.js"></script>
+<script>
+const API_URL = "http://localhost:8000/api";
+
+document.getElementById("search-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const name = document.getElementById("title").value;
+    const rating = document.getElementById("rating").value;
+
+    if (!name && !rating) {
+        alert("Введите параметры поиска");
+        return;
+    }
+
+    const params = new URLSearchParams();
+    if (name) params.append("title", name);
+    if (rating) params.append("min_rating", rating);
+
+    const res = await fetch(`${API_URL}/publications/search?${params.toString()}`);
+    const data = await res.json();
+
+    renderResults(data);
+});
+
+function renderResults(items) {
+    const container = document.getElementById("results");
+    container.innerHTML = "";
+
+    if (items.message) {
+        container.innerHTML = `<p>${items.message}</p>`;
+        return;
+    }
+
+    if (!items.length) {
+        container.innerHTML = "<p>Ничего не найдено</p>";
+        return;
+    }
+
+    items.forEach(item => {
+        const rating = item.avg_rating ?? 0;
+
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+            <h3>${item.title}</h3>
+            <p>Тип: ${item.kind}</p>
+            <p>Рубрика: ${item.category_name}</p>
+            <p>Рейтинг: ${rating ? rating.toFixed(1) : "Нет оценок"}</p>
+            <a href="/publications/${item.id}">Подробнее</a>
+        `;
+
+        container.appendChild(div);
+    });
+}
+</script>
+
+</body>
+</html>

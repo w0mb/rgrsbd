@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Популярные публикации</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Редакция</h1>
+      <nav>
+        <ul>
+          <li><a href="/">Главная</a></li>
+          <li><a href="/search">Поиск</a></li>
+          <li><a class="active" href="/popular">Популярные</a></li>
+          <li><a href="/publications/new">Добавить публикацию</a></li>
+          <li><a href="/login">Войти</a></li>
+          <li><a href="/profile">Личный кабинет</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="page-header">
+        <h2>Популярные публикации</h2>
+        <a class="btn btn-secondary" href="/">Назад</a>
+      </div>
+
+      <div id="list" class="results"></div>
+    </div>
+  </main>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    const API_URL = "http://localhost:8000/api";
+
+    async function loadPopular() {
+      const res = await fetch(`${API_URL}/popular?limit=10`);
+      const data = await res.json();
+      render(data);
+    }
+
+    function render(items) {
+      const container = document.getElementById("list");
+      container.innerHTML = "";
+
+      if (!items.length) {
+        container.innerHTML = "<p>Пока нет данных о просмотрах.</p>";
+        return;
+      }
+
+      items.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <h3>${item.title}</h3>
+          <p>Рубрика: ${item.category_name}</p>
+          <p>Редактор: ${item.editor_full_name}</p>
+          <p>Просмотры: ${item.views ?? 0}</p>
+          <a href="/publications/${item.id}">Подробнее</a>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    loadPopular();
+  </script>
+</body>
+</html>
+
